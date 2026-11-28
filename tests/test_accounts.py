@@ -80,8 +80,16 @@ class Handler(SimpleHTTPRequestHandler):
     data=data.replace("import(base + 'firebase-firestore.js')", "Promise.resolve(window.__sdk)")
    raw=data.encode();self.send_response(200);self.send_header('Content-Type','application/javascript');self.end_headers();self.wfile.write(raw)
   else:super().do_GET()
+class UnconfiguredHandler(SimpleHTTPRequestHandler):
+ def __init__(self,*args,**kwargs):super().__init__(*args,directory=str(ROOT/'web'),**kwargs)
+ def log_message(self,*args):pass
+ def do_GET(self):
+  if self.path.split('?')[0]=='/config.js':
+   self.send_response(200);self.send_header('Content-Type','application/javascript');self.end_headers()
+   self.wfile.write(b'window.HMSLAB_CONFIG={firebase:null};')
+  else:super().do_GET()
 server=ThreadingHTTPServer(('127.0.0.1',8091),Handler)
-plain=ThreadingHTTPServer(('127.0.0.1',8092),lambda *args,**kwargs: SimpleHTTPRequestHandler(*args,directory=str(ROOT/'web'),**kwargs))
+plain=ThreadingHTTPServer(('127.0.0.1',8092),UnconfiguredHandler)
 threading.Thread(target=plain.serve_forever,daemon=True).start()
 threading.Thread(target=server.serve_forever,daemon=True).start()
 client=None
@@ -91,6 +99,7 @@ try:
    pages=json.load(urlopen('http://localhost:'+str(PORT)+'/json',timeout=1));target=next(p for p in pages if p['type']=='page');break
   except Exception:time.sleep(.2)
  client=CDP(target['webSocketDebuggerUrl']);client.call('Page.enable')
+ client.call('Page.addScriptToEvaluateOnNewDocument',{'source':"window.__runtimeErrors=[];window.addEventListener('error',e=>window.__runtimeErrors.push(e.message));"})
  def js(code):return client.evaluate(code)
  def check(expression,name):
   assert js(expression),name
@@ -105,6 +114,7 @@ try:
  js("document.dispatchEvent(new KeyboardEvent('keydown',{key:'k',ctrlKey:true,bubbles:true}))")
  check("!document.querySelector('#editor').open",'Planner keyboard shortcut blocked while locked')
  client.call('Page.navigate',{'url':'http://127.0.0.1:8091/'});wait("window.HMSAccount?.phase==='signed-out'")
+ check('window.__runtimeErrors.length===0','Application starts without JavaScript errors')
  check("!!document.querySelector('#account-form')",'Login form loads with configured provider')
  js("document.querySelector('[data-account=register]').click()")
  check("document.querySelector('input[name=confirm]')!==null",'Registration requires password confirmation')
