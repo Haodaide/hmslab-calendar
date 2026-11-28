@@ -51,9 +51,9 @@ function finishConnectionClose(){
     const target=connectionReturnFocus?.isConnected?connectionReturnFocus:$('.nav-settings');target?.focus({preventScroll:true});
   }
 }
-$('#connection-dialog').addEventListener('close',finishConnectionClose);
+document.querySelector('#connection-dialog').addEventListener('close',finishConnectionClose);
 let connectionOutsideStart=false;
 const outsideConnection=e=>{const r=$('#connection-dialog').getBoundingClientRect();return e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom;};
-$('#connection-dialog').addEventListener('pointerdown',e=>{connectionOutsideStart=e.target===$('#connection-dialog')&&outsideConnection(e);});
-$('#connection-dialog').addEventListener('click',e=>{if(connectionOutsideStart&&e.target===$('#connection-dialog')&&outsideConnection(e))closeConnectionPopup();connectionOutsideStart=false;});
+document.querySelector('#connection-dialog').addEventListener('pointerdown',e=>{connectionOutsideStart=e.target===$('#connection-dialog')&&outsideConnection(e);});
+document.querySelector('#connection-dialog').addEventListener('click',e=>{if(connectionOutsideStart&&e.target===$('#connection-dialog')&&outsideConnection(e))closeConnectionPopup();connectionOutsideStart=false;});
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&$('#connection-dialog').open){e.preventDefault();closeConnectionPopup();}});
