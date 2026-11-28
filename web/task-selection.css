@@ -1,0 +1,11 @@
+.task-row[data-task-row]{cursor:pointer;transition:background .15s,box-shadow .15s}
+.task-row.is-selected,.task-row.is-selected:hover{background:#fff3e8;box-shadow:inset 3px 0 0 #ee6b21}
+.task-row.is-selected:not(.done) .task-title{color:#bc5016}
+.task-row.is-selected .task-meta .project-tag{color:#bb9278}
+.task-row.is-selected .task-side{color:#b77a53}
+.task-check{padding:0;display:block;line-height:1;background-position:center;background-repeat:no-repeat;background-size:13px 13px}
+.task-check:checked{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 16 16' fill='none'%3E%3Cpath d='m3.5 8 3 3 6-6' stroke='white' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E")}
+.task-check:checked::after{content:none}
+@media(max-width:600px){.task-check{background-size:12px 12px}}
+@media(forced-colors:active){.task-check{appearance:auto}.task-row.is-selected{outline:2px solid Highlight;outline-offset:-2px}}
+@media(prefers-reduced-motion:reduce){.task-row[data-task-row]{transition:none}}

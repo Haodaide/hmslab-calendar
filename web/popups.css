@@ -1,0 +1,50 @@
+/* Contextual popups keep the current page visible behind the work. */
+body.popup-open{overflow:hidden}
+#editor{width:min(660px,calc(100% - 32px));padding:0;border:1px solid #e5ebf5;border-radius:18px;max-height:calc(100dvh - 48px)}
+#editor[open]{animation:popup-enter .18s ease-out}
+#editor-form{padding:26px 28px}
+#editor .dialog-header{padding-bottom:20px;border-bottom:1px solid var(--line);gap:20px;margin-bottom:22px;align-items:flex-start}
+#editor .dialog-header h2{line-height:1.5;overflow-wrap:anywhere;font-size:20px}
+#popup-title:focus{outline:none}
+#editor .close{flex-shrink:0;width:34px;height:34px;font-size:22px;line-height:1}
+#editor .close:hover{background:#e6ecf7;color:#385b9c}
+#editor .form-actions{padding-top:20px;border-top:1px solid var(--line);flex-wrap:wrap}
+#editor .field{font-size:14px}
+#editor input:not([type=checkbox]),#editor select,#editor textarea{font-size:14px}
+.popup-kicker{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:18px;font-size:12px;color:#8a98b0}
+.popup-kicker .project-tag{font-size:12px;max-width:100%;border:0;cursor:pointer}
+.popup-status{display:flex;padding:5px;background:#f1f4fa;border-radius:10px;gap:5px;margin-bottom:23px}
+.popup-status button{flex:1;border:0;background:transparent;border-radius:7px;padding:11px 7px;color:#7b889f;font-size:13px}
+.popup-status button.selected{color:var(--blue);background:white;box-shadow:0 2px 6px #30466c0d;font-weight:600}
+.popup-status button[data-status=done].selected{color:var(--green)}
+.popup-info{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:20px 25px;padding:3px 0 22px}
+.popup-info div{display:grid;gap:8px;min-width:0}
+.popup-info dt{font-size:12px;color:#8b97ac}
+.popup-info dd{margin:0;font-size:14px;color:#40536f;overflow-wrap:anywhere}
+.next-step{background:#f4f7fd;border:1px solid #e7edf8;border-radius:12px;padding:19px 20px;margin:0 0 20px}
+.next-step h3{font-size:13px;color:#5474b3;margin-bottom:9px}
+.next-step p{font-size:14px;line-height:1.9;white-space:pre-wrap;overflow-wrap:anywhere;margin:0;color:#53657e}
+.popup-inline-actions{display:flex;gap:8px;flex-wrap:wrap}
+.popup-inline-actions .button{font-size:13px}
+.popup-inline-actions .is-planned{background:#edf6f1;border-color:#cce7d9;color:#398064}
+.popup-description{font-size:14px;color:#75859d;white-space:pre-wrap;overflow-wrap:anywhere;margin:0 0 22px}
+.popup-project-progress{padding:17px 19px;border:1px solid var(--line);border-radius:10px;margin-bottom:23px}
+.popup-project-progress .project-progress{font-size:13px}
+.popup-project-progress .progress-line{height:7px}
+.popup-task-list{border:1px solid var(--line);border-radius:10px;overflow:hidden;margin-top:14px;max-height:310px;overflow-y:auto}
+.popup-task-list .task-row{padding:15px}
+.popup-task-list .task-meta{font-size:11px}
+.popup-task-list .task-title{font-size:14px}
+.popup-section-heading{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.popup-section-heading h3{font-size:14px}
+.popup-caution{font-size:14px;line-height:1.9;color:#77869e}
+.popup-delete-name{font-size:16px;font-weight:600;overflow-wrap:anywhere;color:#405371}
+.popup-back{border:0;background:none;padding:0;color:#8291a9;font-size:12px;cursor:pointer}
+.task-row{transition:background .15s}
+.task-row:hover{background:#f9fbff}
+.task-title:hover{color:var(--blue)}
+.project-card h2 button{font:inherit;text-align:left;border:0;background:none;padding:0;color:inherit;cursor:pointer}
+.project-card h2 button:hover{color:var(--blue)}
+@keyframes popup-enter{from{opacity:0;transform:translateY(12px) scale(.98)}to{opacity:1;transform:translateY(0) scale(1)}}
+@media(prefers-reduced-motion:reduce){#editor[open]{animation:none}}
+@media(max-width:550px){#editor{width:calc(100% - 20px);max-height:calc(100dvh - 24px);border-radius:15px}#editor-form{padding:21px 18px}.popup-status button{font-size:12px;padding:12px 4px}.popup-info{gap:18px 12px}.popup-info dd{font-size:13px}#editor .form-actions .button{flex:1}.popup-task-list .task-meta .project-tag{display:none}.popup-task-list .task-row{padding:13px 10px;gap:9px}}
