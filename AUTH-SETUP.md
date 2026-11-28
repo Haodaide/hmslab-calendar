@@ -1,6 +1,6 @@
 # Tài khoản HMSlab
 
-Trạng thái: mã tích hợp đã chuẩn bị; chưa kích hoạt trên website cho đến khi có Firebase project, cấu hình thật và rules đã triển khai, kiểm thử.
+Firebase project: `haomechatronicslab`. Cấu hình Web App thật đã được nối, Google và Email/Password đã bật, miền `haodaide.github.io` đã được thêm. Rules Playground đã xác nhận đọc/ghi đúng chủ được phép; chưa đăng nhập, sai UID và email chưa xác minh bị từ chối. Cần người dùng hoàn tất đăng nhập để kiểm thử toàn bộ luồng tài khoản trên website.
 
 ## Thiết lập dịch vụ
 
@@ -10,8 +10,8 @@ Có thể dùng plugin Firebase đã kết nối để quản lý dự án. Nế
 2. Trong Authentication → Sign-in method, bật **Google** và **Email/Password**. Chọn support email cho Google. Trong Settings → Authorized domains thêm `haodaide.github.io`; thêm `localhost` chỉ nếu cần thử local.
 3. Trong Authentication → Settings, đặt Password policy ở chế độ **Require**, tối thiểu **12 ký tự**; bật Email enumeration protection. Giao diện cũng yêu cầu tối thiểu 12 ký tự khi đăng ký, nhưng chính sách trên dịch vụ mới bảo vệ được việc gọi API trực tiếp.
 4. Tạo Firestore database `(default)` ở vị trí phù hợp, chọn **Production mode**, không chọn Test mode.
-5. Triển khai `firestore.rules` vào project. Với Firebase CLI đã đăng nhập, chạy `firebase deploy --only firestore:rules --project PROJECT_ID` trong thư mục này; hoặc sao chép nội dung tệp vào tab Rules và Publish.
-6. Thay `firebase:null` trong `web/config.js` bằng đối tượng cấu hình Web App thật, giữ nguyên `googleClientId` dành riêng cho Calendar.
+5. Project này dùng chung với ứng dụng quản lý lab. **Không thay toàn bộ rules đang chạy bằng `firestore.rules`**. Tệp đó chỉ chứa phần dành cho HMSlab ở `hmslabCalendar/{uid}`. Xuất rules hiện tại ra tệp riêng, chạy `python tools/merge_firestore_rules.py PATH_TO_CURRENT_RULES`, kiểm tra `.tmp/firestore.merged.rules`, rồi triển khai bằng Firebase CLI đã đăng nhập: `firebase deploy --only firestore:rules --project PROJECT_ID`. Cấu hình `firebase.json` trỏ đến bản ghép; script từ chối nếu thấy rules HMSlab đã tồn tại hoặc có wildcard cần kiểm tra thủ công. Có thể bổ sung phần HMSlab vào Rules trên console rồi kiểm thử và Publish, giữ nguyên toàn bộ phần của ứng dụng khác.
+6. `web/config.js` đã có đối tượng cấu hình Web App thật; giữ nguyên `googleClientId` dành riêng cho Calendar.
 7. Xác nhận cả hai phương thức đăng nhập, xác minh email, reset mật khẩu và phân quyền thực tế trước khi merge bản đăng nhập vào `main`.
 
 ## Các kiểm thử bắt buộc trên dịch vụ thật
@@ -20,7 +20,7 @@ Kiểm thử giao diện tích hợp với Firebase SDK giả lập: `python tes
 
 - Người chưa đăng nhập không đọc hay ghi được bất cứ workspace nào.
 - Email/password chưa xác minh không đọc/ghi được, kể cả gọi Firestore trực tiếp.
-- Tài khoản A chỉ đọc/ghi được `users/A/workspaces/main` và các chunks của nó; không được đọc/ghi của B. Không được list dữ liệu của người khác hoặc collection chung.
+- Tài khoản A chỉ đọc/ghi được `hmslabCalendar/A/workspaces/main` và các chunks của nó; không được đọc/ghi của B. Không được list dữ liệu của người khác hoặc collection chung.
 - Google và email/password đã xác minh tải được dữ liệu riêng; đóng tab kết thúc phiên đăng nhập; đăng xuất xóa giao diện và dữ liệu trong bộ nhớ.
 - Mở hai tab cùng tài khoản, lưu ở tab A rồi lưu bản cũ ở B: B phải báo xung đột, không ghi đè A.
 - Khi mất mạng hoặc bị từ chối quyền ghi: giao diện không báo đã lưu; có thể xuất JSON để giữ thay đổi. Không đăng xuất khi còn thay đổi chưa lưu.

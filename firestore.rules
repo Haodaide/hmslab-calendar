@@ -1,31 +1,31 @@
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
-    function owner(uid) {
+    function hmslabOwner(uid) {
       return request.auth != null
         && request.auth.uid == uid
         && request.auth.token.email_verified == true;
     }
-    match /users/{uid}/workspaces/main {
-      allow get: if owner(uid);
-      allow create, update: if owner(uid)
+    match /hmslabCalendar/{uid}/workspaces/main {
+      allow get: if hmslabOwner(uid);
+      allow create, update: if hmslabOwner(uid)
         && request.resource.data.keys().hasOnly(['revision', 'count', 'updatedAt'])
         && request.resource.data.revision is int
         && request.resource.data.revision > 0
         && request.resource.data.count is int
         && request.resource.data.count >= 1 && request.resource.data.count <= 32
         && request.resource.data.updatedAt == request.time
-        && ((!exists(/databases/$(database)/documents/users/$(uid)/workspaces/main)
+        && ((!exists(/databases/$(database)/documents/hmslabCalendar/$(uid)/workspaces/main)
              && request.resource.data.revision == 1)
             || request.resource.data.revision == resource.data.revision + 1);
       match /chunks/{chunk} {
-        allow get: if owner(uid);
-        allow create, update: if owner(uid)
+        allow get: if hmslabOwner(uid);
+        allow create, update: if hmslabOwner(uid)
           && chunk.matches('^[0-9]{1,2}$')
           && request.resource.data.keys().hasOnly(['text'])
           && request.resource.data.text is string
           && request.resource.data.text.size() <= 180000;
-        allow delete: if owner(uid);
+        allow delete: if hmslabOwner(uid);
       }
     }
     // All other paths, collection listing, and cross-account access are denied.

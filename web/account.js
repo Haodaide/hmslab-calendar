@@ -27,8 +27,8 @@
     document.body.classList.remove('popup-open', 'connection-open');
     document.querySelector('#account-bar').hidden = true;
   }
-  const mainRef = uid => sdk.doc(db, 'users', uid, 'workspaces', 'main');
-  const chunkRef = (uid, index) => sdk.doc(db, 'users', uid, 'workspaces', 'main', 'chunks', String(index));
+  const mainRef = uid => sdk.doc(db, 'hmslabCalendar', uid, 'workspaces', 'main');
+  const chunkRef = (uid, index) => sdk.doc(db, 'hmslabCalendar', uid, 'workspaces', 'main', 'chunks', String(index));
   async function readWorkspace(uid) {
     return sdk.runTransaction(db, async tx => {
       const manifest = await tx.get(mainRef(uid));
@@ -121,6 +121,19 @@
     const action = button.dataset.account;
     if (['login', 'register', 'reset'].includes(action)) {
       ui.mode = action; ui.message = ''; redraw(); return;
+    }
+    if (action === 'import-legacy' && ui.ready()) {
+      try {
+        const raw = localStorage.getItem('nhip.research.v1');
+        if (!raw) { toast('Không tìm thấy dữ liệu cũ trong trình duyệt này. Bạn có thể nhập bản sao JSON ở mục Dữ liệu.'); return; }
+        const imported = validate(JSON.parse(raw));
+        modal('Nhập dữ liệu cũ vào tài khoản', `<p>Chuyển ${imported.projects.length} dự án và ${imported.tasks.length} công việc trong trình duyệt này vào <strong>${esc(ui.user.email)}</strong>?</p><p>Dữ liệu tài khoản hiện tại sẽ được thay thế. Hãy xuất JSON trước nếu cần giữ lại.</p>`, '<button type="button" class="button" data-action="close">Hủy</button><button class="button primary" type="submit">Nhập vào tài khoản</button>');
+        document.querySelector('#editor-form').onsubmit = event => {
+          event.preventDefault(); if (!ui.save(imported)) return;
+          state = imported; render(); document.querySelector('#editor').close();
+        };
+      } catch (error) { toast('Không đọc được dữ liệu cũ. Hãy dùng bản sao JSON hợp lệ.'); }
+      return;
     }
     ui.pending = true;
     try {
