@@ -2,19 +2,22 @@
 <html lang="vi">
 <head>
   <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="referrer" content="strict-origin-when-cross-origin">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; base-uri 'self'; object-src 'none'; script-src 'self' https://www.gstatic.com https://accounts.google.com https://apis.google.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data:; connect-src 'self' https://*.googleapis.com https://*.firebaseapp.com https://*.firebaseio.com https://accounts.google.com; frame-src https://*.firebaseapp.com https://accounts.google.com; form-action 'self'">
   <meta name="theme-color" content="#fafafa"><meta name="description" content="HMSlab — Không gian quản lý dự án nghiên cứu và phát triển sản phẩm của bạn.">
   <title>HMSlab — Không gian nghiên cứu cá nhân</title>
   <link rel="icon" type="image/png" href="assets/hmslab-logo.png">
-  <link rel="stylesheet" href="style.css"><link rel="stylesheet" href="popups.css"><link rel="stylesheet" href="calendar.css"><link rel="stylesheet" href="task-selection.css"><link rel="stylesheet" href="google-connection.css">
-  <script src="config.js" defer></script><script src="core.js" defer></script><script src="project-images.js" defer></script><script src="calendar-drag.js" defer></script><script src="task-selection.js" defer></script><script src="google-auth.js" defer></script><script src="connection-popup.js" defer></script><script src="app.js" defer></script><script src="popups.js" defer></script><script src="shell.js" defer></script>
+  <link rel="stylesheet" href="style.css"><link rel="stylesheet" href="popups.css"><link rel="stylesheet" href="calendar.css"><link rel="stylesheet" href="task-selection.css"><link rel="stylesheet" href="google-connection.css"><link rel="stylesheet" href="account.css">
+  <script src="config.js" defer></script><script src="account-gate.js" defer></script><script src="core.js" defer></script><script src="project-images.js" defer></script><script src="calendar-drag.js" defer></script><script src="task-selection.js" defer></script><script src="google-auth.js" defer></script><script src="connection-popup.js" defer></script><script src="app.js" defer></script><script src="popups.js" defer></script><script src="shell.js" defer></script><script src="account.js" defer></script>
 </head>
-<body>
+<body class="account-locked">
   <a class="skip-link" href="#content">Đến nội dung chính</a>
   <header class="site-header"><div class="header-inner">
     <a class="hms-brand" href="#today" aria-label="HMSlab — Hôm nay"><img src="assets/hmslab-logo.png" alt="" width="40" height="40"><span>HMS<span class="hms-accent">lab</span>.</span></a>
     <nav class="site-nav" id="main-navigation" aria-label="Điều hướng chính"><a href="#today" data-page="today">Hôm nay</a><a href="#projects" data-page="projects">Dự án</a><a href="#tasks" data-page="tasks">Công việc</a><a href="#week" data-page="week">Lịch làm việc</a><a href="#groups" data-page="groups">Nhóm việc</a><a class="nav-settings" href="#settings" aria-haspopup="dialog" aria-controls="connection-dialog" aria-expanded="false">Kết nối</a></nav>
     <div class="header-actions"><button type="button" class="button primary header-add" data-action="new-task"><span aria-hidden="true">＋</span><span>Thêm công việc</span></button><button type="button" class="menu-toggle" id="menu-toggle" aria-label="Mở điều hướng" aria-controls="main-navigation" aria-expanded="false"><svg width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16" stroke-linecap="round"/></svg></button></div>
   </div></header>
+  <div class="account-bar" id="account-bar" hidden><span class="account-email" id="account-email"></span><span class="account-sync" id="account-sync" role="status" aria-live="polite"></span><button type="button" data-action="backup">Xu?t JSON</button><button type="button" data-account="logout">??ng xu?t</button></div>
   <main id="content" tabindex="-1"></main>
   <footer class="site-footer"><div class="footer-inner"><a class="hms-brand footer-brand" href="#today"><img src="assets/hmslab-logo.png" alt="" width="28" height="28"><span>HMS<span class="hms-accent">lab</span>.</span></a><p>Không gian cho những ý tưởng trở thành thực tế.</p><button type="button" class="footer-data" data-action="data-settings">Dữ liệu</button><a href="https://www.hmslab.store/" target="_blank" rel="noopener">HMSlab.store</a></div></footer>
   <input id="import-file" type="file" accept="application/json,.json" hidden>
