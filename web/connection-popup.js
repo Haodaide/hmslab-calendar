@@ -29,7 +29,7 @@ function openConnectionPopup(){
 
 function openDataPopup(configure=false){
   closeConnectionPopup();
-  modal('Dữ liệu của bạn',`<p class="popup-description">Lưu bản sao hoặc chuyển dữ liệu sang trình duyệt khác.</p><div class="inline-actions"><button type="button" class="button" data-action="backup">Xuất bản sao .json</button><button type="button" class="button" data-action="import">Nhập bản sao lưu</button></div>${storageBlocked?'<div class="notice">Dữ liệu cũ đang được bảo vệ. Hãy tải tệp gốc trước khi khôi phục.</div><button type="button" class="button" data-action="raw-backup">Tải dữ liệu gốc</button>':''}<details class="data-options"><summary>Tùy chọn khác</summary><button type="button" class="button danger" data-action="reset">Xóa dữ liệu cục bộ</button></details><details class="data-options" id="google-app-config"><summary>Thiết lập Google</summary><label class="field">OAuth Client ID<input id="client-id" value="${esc(configuredGoogleClient())}" autocomplete="off"></label><button type="button" class="button" data-action="save-google-config">Lưu thiết lập</button></details>`,'<button type="button" class="button" data-action="close">Đóng</button>');
+  modal('Dữ liệu của bạn',`<p class="popup-description">Lưu bản sao hoặc chuyển dữ liệu sang trình duyệt khác.</p><div class="inline-actions"><button type="button" class="button" data-action="backup">Xuất bản sao .json</button><button type="button" class="button" data-action="import">Nhập bản sao lưu</button></div>${storageBlocked?'<div class="notice">Dữ liệu cũ đang được bảo vệ. Hãy tải tệp gốc trước khi khôi phục.</div><button type="button" class="button" data-action="raw-backup">Tải dữ liệu gốc</button>':''}<details class="data-options"><summary>Tùy chọn khác</summary><button type="button" class="button danger" data-action="reset">Xóa dữ liệu tài khoản</button></details><details class="data-options" id="google-app-config"><summary>Thiết lập Google</summary><label class="field">OAuth Client ID<input id="client-id" value="${esc(configuredGoogleClient())}" autocomplete="off"></label><button type="button" class="button" data-action="save-google-config">Lưu thiết lập</button></details>`,'<button type="button" class="button" data-action="close">Đóng</button>');
   if(configure){$('#google-app-config').open=true;$('#client-id').focus();}
 }
 
@@ -51,9 +51,9 @@ function finishConnectionClose(){
     const target=connectionReturnFocus?.isConnected?connectionReturnFocus:$('.nav-settings');target?.focus({preventScroll:true});
   }
 }
-$('#connection-dialog').addEventListener('close',finishConnectionClose);
+document.querySelector('#connection-dialog').addEventListener('close',finishConnectionClose);
 let connectionOutsideStart=false;
 const outsideConnection=e=>{const r=$('#connection-dialog').getBoundingClientRect();return e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom;};
-$('#connection-dialog').addEventListener('pointerdown',e=>{connectionOutsideStart=e.target===$('#connection-dialog')&&outsideConnection(e);});
-$('#connection-dialog').addEventListener('click',e=>{if(connectionOutsideStart&&e.target===$('#connection-dialog')&&outsideConnection(e))closeConnectionPopup();connectionOutsideStart=false;});
+document.querySelector('#connection-dialog').addEventListener('pointerdown',e=>{connectionOutsideStart=e.target===$('#connection-dialog')&&outsideConnection(e);});
+document.querySelector('#connection-dialog').addEventListener('click',e=>{if(connectionOutsideStart&&e.target===$('#connection-dialog')&&outsideConnection(e))closeConnectionPopup();connectionOutsideStart=false;});
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&$('#connection-dialog').open){e.preventDefault();closeConnectionPopup();}});

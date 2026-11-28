@@ -6,4 +6,4 @@ document.addEventListener('click',e=>{if(e.target.closest('.site-nav a')||!e.tar
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&$('#menu-toggle').getAttribute('aria-expanded')==='true'){closeNavigation();$('#menu-toggle').focus();}});
 window.addEventListener('hashchange',closeNavigation);
 
-if(location.hash==='#settings')openConnectionPopup();
+if((!window.HMSAccount||window.HMSAccount.ready())&&location.hash==='#settings')openConnectionPopup();
