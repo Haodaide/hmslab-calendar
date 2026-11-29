@@ -62,7 +62,7 @@ class CDP:
         return result.get('result',{}).get('value')
 
 
-FIXTURE="\nwindow.__docs=new Map();window.__failRead=false;window.__failWrite=false;window.__auth={currentUser:null};\nwindow.__user=(uid,verified=true)=>({uid,email:uid+'@example.com',emailVerified:verified,getIdToken:async()=>''});\nwindow.__change=async user=>{window.__auth.currentUser=user;await window.__observer(user)};\nwindow.__sdk={\n getAuth:()=>window.__auth,setPersistence:async()=>{},browserSessionPersistence:'session',\n initializeFirestore:()=>({}),memoryLocalCache:()=>({}),doc:(db,...parts)=>parts.join('/'),serverTimestamp:()=>123,\n onIdTokenChanged:(auth,callback)=>{window.__observer=callback;callback(null)},\n signInWithEmailAndPassword:async(auth,email,password)=>{if(password==='invalid')throw {code:'auth/invalid-credential'};await window.__change(window.__user(email.split('@')[0]))},\n createUserWithEmailAndPassword:async(auth,email,password)=>{const user=window.__user(email.split('@')[0],false);await window.__change(user);return {user}},\n sendEmailVerification:async()=>{},sendPasswordResetEmail:async()=>{},reload:async()=>{},\n signOut:async()=>window.__change(null),GoogleAuthProvider:class{setCustomParameters(){}},\n signInWithPopup:async()=>window.__change(window.__user('google-user')),\n runTransaction:async(db,callback)=>{const writes=[];const tx={get:async ref=>{if(window.__failRead)throw Error('offline');return {exists:()=>window.__docs.has(ref),data:()=>window.__docs.get(ref)}},set:(ref,data)=>writes.push(['set',ref,data]),delete:ref=>writes.push(['delete',ref])};const result=await callback(tx);if(window.__failWrite&&writes.length)throw Error('offline');for(const [op,ref,data] of writes){if(op==='set')window.__docs.set(ref,data);else window.__docs.delete(ref)}return result}\n};\nwindow.HMSLAB_CONFIG={firebase:{apiKey:'test',authDomain:'test.firebaseapp.com',projectId:'test',appId:'test'}};\n"
+FIXTURE="\nwindow.__docs=new Map();window.__failRead=false;window.__failWrite=false;window.__auth={currentUser:null};\nwindow.__user=(uid,verified=true)=>({uid,email:uid+'@example.com',emailVerified:verified,getIdToken:async()=>''});\nwindow.__change=async user=>{window.__auth.currentUser=user;await window.__observer(user)};\nwindow.__sdk={\n getAuth:()=>window.__auth,setPersistence:async(auth,value)=>{window.__persistence=value},browserLocalPersistence:'local',\n initializeFirestore:()=>({}),memoryLocalCache:()=>({}),doc:(db,...parts)=>parts.join('/'),serverTimestamp:()=>123,\n onSnapshot:(ref,callback)=>{window.__snapshot=()=>callback({metadata:{hasPendingWrites:false},exists:()=>window.__docs.has(ref),data:()=>window.__docs.get(ref)});return ()=>{window.__snapshot=null}},\n onIdTokenChanged:(auth,callback)=>{window.__observer=callback;callback(null)},\n signInWithEmailAndPassword:async(auth,email,password)=>{if(password==='invalid')throw {code:'auth/invalid-credential'};await window.__change(window.__user(email.split('@')[0]))},\n createUserWithEmailAndPassword:async(auth,email,password)=>{const user=window.__user(email.split('@')[0],false);await window.__change(user);return {user}},\n sendEmailVerification:async()=>{},sendPasswordResetEmail:async()=>{},reload:async()=>{},\n signOut:async()=>window.__change(null),GoogleAuthProvider:class{setCustomParameters(){}},\n signInWithPopup:async()=>window.__change(window.__user('google-user')),\n runTransaction:async(db,callback)=>{const writes=[];const tx={get:async ref=>{if(window.__failRead)throw Error('offline');return {exists:()=>window.__docs.has(ref),data:()=>window.__docs.get(ref)}},set:(ref,data)=>writes.push(['set',ref,data]),delete:ref=>writes.push(['delete',ref])};const result=await callback(tx);if(window.__failWrite&&writes.length)throw Error('offline');for(const [op,ref,data] of writes){if(op==='set')window.__docs.set(ref,data);else window.__docs.delete(ref)}return result}\n};\nwindow.HMSLAB_CONFIG={firebase:{apiKey:'test',authDomain:'test.firebaseapp.com',projectId:'test',appId:'test'}};\n"
 
 import threading
 from http.server import ThreadingHTTPServer,SimpleHTTPRequestHandler
@@ -99,6 +99,7 @@ try:
    pages=json.load(urlopen('http://localhost:'+str(PORT)+'/json',timeout=1));target=next(p for p in pages if p['type']=='page');break
   except Exception:time.sleep(.2)
  client=CDP(target['webSocketDebuggerUrl']);client.call('Page.enable')
+ client.call('Network.enable');client.call('Network.setCacheDisabled',{'cacheDisabled':True})
  client.call('Page.addScriptToEvaluateOnNewDocument',{'source':"window.__runtimeErrors=[];window.addEventListener('error',e=>window.__runtimeErrors.push(e.message));"})
  def js(code):return client.evaluate(code)
  def check(expression,name):
@@ -130,10 +131,35 @@ try:
  check("state.tasks.length===0 && !document.body.textContent.includes('Private Alice')",'Switching users clears the previous private workspace')
  js("window.__change(window.__user('alice'))");wait("window.HMSAccount.ready() && state.tasks.length>0")
  check("state.tasks[0].title==='Private Alice'",'Account reload restores its own data')
+ check("window.__persistence==='local'",'Login persists across browser sessions')
+ js("{const ref='hmslabCalendar/alice/workspaces/main';const remote=JSON.parse(window.__docs.get(ref+'/chunks/0').text);remote.tasks[0].title='From another device';window.__docs.set(ref+'/chunks/0',{text:JSON.stringify(remote)});window.__docs.get(ref).revision+=1;window.__snapshot()}")
+ wait("state.tasks[0].title==='From another device'")
+ check("document.querySelector('#account-sync').textContent.includes('thiết bị khác')",'Remote device updates appear without signing in again')
+ js("editTask(state.tasks[0].id)")
+ js("{const ref='hmslabCalendar/alice/workspaces/main';const remote=JSON.parse(window.__docs.get(ref+'/chunks/0').text);remote.tasks[0].title='Updated while editing';window.__docs.set(ref+'/chunks/0',{text:JSON.stringify(remote)});window.__docs.get(ref).revision+=1;window.__snapshot()}")
+ check("state.tasks[0].title==='From another device'",'Remote update preserves an open editor')
+ js("document.querySelector('#editor').close()")
+ wait("state.tasks[0].title==='Updated while editing'")
+ js("state.tasks[0].title='Saved after remote update';save()")
+ wait("window.__docs.get('hmslabCalendar/alice/workspaces/main/chunks/0').text.includes('Saved after remote update')")
+ check("document.querySelector('#account-sync').dataset.error==='false'",'Saving after a remote refresh uses the current revision')
+ js("state.tasks[0].notes='Tiếng Việt 🧪 '.repeat(20000);save()")
+ wait("window.HMSAccount.canLeave()")
+ check("window.__docs.get('hmslabCalendar/alice/workspaces/main').count>1 && [...window.__docs].filter(([key])=>key.startsWith('hmslabCalendar/alice/workspaces/main/chunks/')).every(([,value])=>new TextEncoder().encode(value.text).length<=180000)",'Unicode chunks stay within the storage size limit')
+ js("window.__change(window.__user('bob'))");wait("window.HMSAccount.ready() && window.HMSAccount.user.uid==='bob'")
+ js("window.__change(window.__user('alice'))");wait("window.HMSAccount.ready() && window.HMSAccount.user.uid==='alice'")
+ check("state.tasks[0].notes==='Tiếng Việt 🧪 '.repeat(20000)",'Vietnamese and emoji survive a multi-chunk account reload')
  js("window.__docs.get('hmslabCalendar/alice/workspaces/main').revision+=1;state.tasks[0].title='Stale change';save()")
  wait("document.querySelector('#account-sync').dataset.error==='true'")
  check("!window.__docs.get('hmslabCalendar/alice/workspaces/main/chunks/0').text.includes('Stale change')",'Stale revision does not overwrite a newer remote workspace')
  check("window.HMSAccount.rawBackup().includes('Stale change')",'Unsaved edits remain exportable after write failure')
+ js("editTask(state.tasks[0].id);document.querySelector('#editor-form [name=title]').value='Rejected edit';document.querySelector('#editor-form').requestSubmit()")
+ check("document.querySelector('#editor').open && state.tasks[0].title==='Stale change'",'Rejected save keeps the editor open and preserves the previous task')
+ js("window.__change(window.__user('dave'))");wait("window.HMSAccount.ready() && window.HMSAccount.user.uid==='dave'")
+ js("window.__failWrite=true;state=seed();state.tasks[0].title='Offline edit';save()")
+ wait("document.querySelector('#account-sync').dataset.error==='true'")
+ check("!window.__docs.has('hmslabCalendar/dave/workspaces/main') && window.HMSAccount.rawBackup().includes('Offline edit')",'Failed server writes are reported and remain exportable')
+ js("window.__failWrite=false")
  js("window.__failRead=true;window.__change(window.__user('charlie'))")
  wait("window.HMSAccount.phase==='error'")
  check("state.tasks.length===0 && !document.querySelector('.task-row')",'Failed account read locks the UI and clears prior data')
@@ -142,7 +168,64 @@ try:
   client.call('Emulation.setDeviceMetricsOverride',{'width':width,'height':height,'deviceScaleFactor':1,'mobile':width<600})
   check('document.documentElement.scrollWidth<=innerWidth','Login layout fits '+str(width)+'px')
   (ROOT/('.tmp/account-'+str(width)+'.png')).write_bytes(base64.b64decode(client.call('Page.captureScreenshot',{'format':'png'})['data']))
- print('All account integration checks passed with a mocked Firebase SDK. Live Auth and security-rule tests still required.')
+ js("window.__change(window.__user('calendar-user'))");wait("window.HMSAccount.ready() && window.HMSAccount.user.uid==='calendar-user'")
+ client.call('Emulation.setTimezoneOverride',{'timezoneId':'Asia/Ho_Chi_Minh'})
+ js("""
+ window.__googleCalls=[];window.__calendarMode='normal';window.__failGoogle=false;
+ window.fetch=async(url,init={})=>{
+   window.__googleCalls.push({url,method:init.method||'GET'});
+   const parsed=new URL(url),q=parsed.searchParams;
+   const response=items=>({ok:true,status:200,json:async()=>items});
+   if(parsed.pathname.endsWith('/calendarList'))return response(q.has('pageToken')?{items:[{id:'work@example.com',summary:'Lịch dạy',accessRole:'owner'}]}:{items:[{id:'main@example.com',summary:'Cá nhân',primary:true,accessRole:'owner'}],nextPageToken:'calendar-page-2'});
+   if(url.includes('work%40example.com')){
+     if(window.__failGoogle)return {ok:false,status:403,json:async()=>({error:{message:'Forbidden'}})};
+     const date=localDate(new Date(q.get('timeMin')));
+     const event=(id,day,start,end)=>({id,summary:window.__calendarMode==='changed'?'Lịch dạy đã đổi':'Dạy học',recurringEventId:'weekly-class',start:{dateTime:day+'T'+start+':00+07:00'},end:{dateTime:day+'T'+end+':00+07:00'}});
+     if(q.has('pageToken'))return response({items:[{id:'all-day',summary:'Hội thảo',start:{date:addDays(date,2)},end:{date:addDays(date,4)}}]});
+     const items=window.__calendarMode==='deleted'?[]:[event('class-'+date,date,window.__calendarMode==='changed'?'08:00':'07:00',window.__calendarMode==='changed'?'11:00':'10:00'),event('class-'+addDays(date,1),addDays(date,1),'07:00','10:00')];
+     items.push({...event('cancelled',date,'13:00','16:00'),status:'cancelled'},{...event('declined',date,'13:00','16:00'),attendees:[{self:true,responseStatus:'declined'}]});
+     return response({items,nextPageToken:'event-page-2'});
+   }
+   return response({items:[]});
+ };
+ token='calendar-test-token';expires=Date.now()+3600000;
+ googleSession.profile={name:'Calendar test',email:'calendar@example.com'};
+ location.hash='week';render();
+ """)
+ wait("googleSession.range?.from===monday() && !googleSession.refreshing")
+ check("googleSession.calendars.length===2 && busy.some(e=>e.calendarId==='work@example.com')",'Imports secondary calendars and paginates the calendar list')
+ check("busy.filter(e=>e.recurringEventId==='weekly-class').length===2 && !busy.some(e=>['cancelled','declined'].includes(e.id))",'Weekly occurrences are imported and cancelled or declined events are excluded')
+ check("window.__googleCalls.filter(c=>c.url.includes('/events?')).every(c=>new URL(c.url).searchParams.get('singleEvents')==='true')",'Requests expanded recurring instances from Google')
+ check("googleEventsOnDay(addDays(monday(),3)).some(e=>e.id==='all-day') && !googleEventsOnDay(addDays(monday(),4)).some(e=>e.id==='all-day')",'Multi-day events display on each day with an exclusive end date')
+ check("document.querySelector('.busy-event').textContent.includes('Lịch dạy') && window.__googleCalls.every(c=>c.method==='GET')",'Incoming teaching events are labelled and import performs no calendar writes')
+ js("window.__busyDone=false;readBusy().then(events=>{window.__todayEvents=events;window.__busyDone=true})")
+ wait("window.__busyDone")
+ check("new Date(Nhip.schedule([seed().tasks[0]],localDate(),'07:00',window.__todayEvents)[0].start).getHours()===10",'Scheduling avoids teaching hours from secondary calendars')
+ js("window.__previousWeek=monday();document.querySelector('[data-week=\"1\"]').click()")
+ wait("googleSession.range?.from===monday() && monday()!==window.__previousWeek && !googleSession.refreshing")
+ check("busy.some(e=>e.id==='class-'+monday())",'Changing weeks automatically imports that week of teaching')
+ js("window.__calendarMode='changed';window.__pullDone=false;pullGoogleCalendar().then(()=>window.__pullDone=true)")
+ wait("window.__pullDone")
+ check("busy.some(e=>e.summary==='Lịch dạy đã đổi') && !busy.some(e=>e.summary==='Dạy học')",'Remote edits replace old imported events without duplicates')
+ js("window.__calendarMode='deleted';window.__pullDone=false;pullGoogleCalendar().then(()=>window.__pullDone=true)")
+ wait("window.__pullDone")
+ check("!busy.some(e=>e.recurringEventId==='weekly-class')",'Remote deletions remove imported occurrences on refresh')
+ js("openConnectionPopup()")
+ check("!!document.querySelector('[data-action=read-calendar]') && document.querySelectorAll('[data-google-calendar]').length===2 && document.documentElement.scrollWidth<=innerWidth",'Calendar import and source selection fit the mobile popup')
+ (ROOT/'.tmp/calendar-import-mobile.png').write_bytes(base64.b64decode(client.call('Page.captureScreenshot',{'format':'png'})['data']))
+ js("window.__selectionDone=false;selectGoogleCalendar('work@example.com',false).then(()=>window.__selectionDone=true)")
+ wait("window.__selectionDone")
+ check("!busy.some(e=>e.calendarId==='work@example.com')",'Deselecting a calendar removes its imported events')
+ js("window.__failGoogle=true;window.__selectionDone=false;selectGoogleCalendar('work@example.com',true).then(()=>window.__selectionDone=true)")
+ wait("window.__selectionDone")
+ check("!!googleSession.error && document.querySelector('#google-feedback').classList.contains('error')",'Failed calendar reads are reported instead of silently omitting busy time')
+ js("window.__busyFailed=false;readBusy().catch(()=>window.__busyFailed=true)")
+ wait("window.__busyFailed")
+ check("window.__googleCalls.every(c=>c.method==='GET') && !JSON.stringify(state).includes('calendar-test-token')",'Read failures prevent scheduling and Google tokens stay out of workspace data')
+ js("disconnectGoogle()")
+ check("busy.length===0 && googleSession.calendars===null && !isConnected()",'Disconnect clears imported calendar data')
+ check("window.__runtimeErrors.length===0",'Account and calendar features have no uncaught browser errors')
+ print('All account and calendar integration checks passed with mocked SDKs. Live OAuth and security-rule tests still required.')
 finally:
  server.shutdown();plain.shutdown()
  if client:
