@@ -147,6 +147,11 @@
     return true; // Accepted into the queue; the account bar reports server confirmation.
   };
   ui.rawBackup = () => JSON.stringify(state, null, 2);
+  ui.flush = async () => {
+    const uid = ui.user?.uid;
+    await queue;
+    if (!ui.ready() || uid !== ui.user?.uid || syncError || pendingWrites) throw Error(syncError || 'Chưa xác nhận được lưu lên máy chủ.');
+  };
   ui.canLeave = () => !pendingWrites && !syncError;
   window.addEventListener('beforeunload', event => {
     if (!ui.canLeave()) { event.preventDefault(); event.returnValue = ''; }
