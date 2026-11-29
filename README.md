@@ -73,11 +73,18 @@ Nếu chưa có Client ID, app thông báo đang chờ thiết lập, không gi�
 3. Bấm **Đồng bộ lịch**. App đọc lại giờ bận, xếp các việc chưa hoàn thành trong kế hoạch hôm nay, chừa 10 phút nghỉ và tạo/cập nhật phiên làm việc trên lịch chính. Khi không có việc để gửi, nút đồng bộ vẫn làm mới lịch tuần.
 4. Có thể xem trước thay vì gửi ngay trong **Tùy chọn lịch**. **Đổi tài khoản Google** mở lại trình chọn tài khoản; **Ngắt kết nối** xóa phiên trong app và yêu cầu Google thu hồi quyền của token hiện tại.
 
-Phạm vi đồng bộ: lịch Google được đọc vào HMSlab, kế hoạch hôm nay được gửi từ HMSlab lên Google. Thay đổi sự kiện trên Google chưa tự sửa công việc trong app. Xóa hoặc hoàn thành việc trong app chưa tự xóa sự kiện Google. Không có đồng bộ dự án/công việc giữa thiết bị, không tự chạy khi app đóng.
+Phạm vi đồng bộ: lịch Google được đọc vào HMSlab, kế hoạch hôm nay được gửi từ HMSlab lên Google. Sự kiện Google được hiển thị riêng, không tự chuyển thành công việc. Xóa hoặc hoàn thành việc trong app chưa tự xóa sự kiện Google. Dự án và công việc được lưu theo tài khoản Firebase; xem `AUTH-SETUP.md`. Đồng bộ Google không tự chạy khi app đóng.
+
+### Nhận lịch dạy từ Google về web
+
+- Kết nối Google, cấp thêm quyền đọc danh sách lịch. Trong popup Kết nối, bấm **Nhận lịch Google về web**. Mục **Lịch được hiển thị** cho phép chọn lịch chính và lịch phụ như Work. Lựa chọn này áp dụng trong phiên kết nối hiện tại, mặc định đọc tất cả lịch không ẩn có quyền đọc sự kiện.
+- Lịch tuần tự cập nhật khi mở trang lịch, chuyển tuần, quay lại tab hoặc kết nối mạng trở lại; kiểm tra mỗi phút khi trang đang mở và phiên Google còn hiệu lực. Lịch dạy lặp hằng tuần được Google mở rộng thành từng buổi trong tuần đang xem. Khi buổi dạy đổi hoặc bị xóa trên Google, lần tải thành công tiếp theo thay thế dữ liệu đang hiển thị.
+- Khi xếp phiên làm việc để gửi lên Google, app đọc mới giờ bận từ các lịch đã chọn. Sự kiện bị hủy, lời mời đã từ chối và sự kiện được đánh dấu rảnh không chặn lịch làm việc. Nếu một lịch không đọc được, app báo lỗi và dừng xếp/gửi kế hoạch, tránh coi giờ bận chưa đọc được là thời gian trống.
+- Nút nhận lịch chỉ đọc Google. Nút **Gửi kế hoạch hôm nay lên Google** là thao tác ghi riêng. Sự kiện chỉ ở bộ nhớ phiên; cần kết nối lại Google sau khi tải lại trang hoặc token hết hạn.
 
 ID sự kiện được lưu trước khi ghi lên Google để lần thử lại có thể cập nhật thay vì tạo trùng. Thay đổi bằng kéo thả chỉ đổi ngày dự kiến tại HMSlab; cần gửi kế hoạch để cập nhật Google.
 
-Quyền: `openid email profile` để xác định tài khoản và `https://www.googleapis.com/auth/calendar.events` để đọc/ghi sự kiện. Access token và thông tin tài khoản chỉ ở bộ nhớ phiên, không lưu trong localStorage hoặc bản sao JSON. Tải lại trang hoặc hết phiên cần bấm đăng nhập lại. App hiện dùng mô hình token trên trình duyệt, không có refresh token phía server.
+Quyền: `openid email profile` để xác định tài khoản, `https://www.googleapis.com/auth/calendar.events` để đọc/ghi sự kiện và `https://www.googleapis.com/auth/calendar.calendarlist.readonly` để đọc danh sách lịch. Access token Google Calendar và thông tin tài khoản lịch chỉ ở bộ nhớ phiên, không lưu trong localStorage hoặc bản sao JSON. Tải lại trang hoặc hết phiên cần kết nối lại Google Calendar. Phiên đăng nhập website do Firebase quản lý riêng. App không có refresh token Calendar phía server.
 
 Không có OAuth vẫn tải được `.ics` trong **Tùy chọn lịch**, rồi nhập tại Google Calendar → Settings → Import & export. Đây là xuất/nhập thủ công; chưa đọc giờ bận thì tệp ICS chưa tính lịch Google, và nhập lại không bảo đảm cập nhật bản cũ.
 
@@ -86,10 +93,10 @@ Tài liệu Google: [token model](https://developers.google.com/identity/oauth2/
 
 ## Dữ liệu và triển khai sau này
 
-- Hiện tại lưu localStorage theo trình duyệt và origin; chưa đồng bộ thiết bị. Xóa dữ liệu trình duyệt sẽ xóa dữ liệu app. Bản sao JSON chứa nội dung dự án và công việc.
+- Dữ liệu dự án và công việc được lưu lên Firestore theo tài khoản, nhận thay đổi từ thiết bị khác khi không có chỉnh sửa đang chờ hoặc popup đang mở. Lỗi lưu và xung đột được báo trên thanh tài khoản; xuất JSON để giữ thay đổi trước khi tải lại. Dữ liệu localStorage của bản cũ có thể nhập vào tài khoản bằng nút **Nhập dữ liệu cũ**.
 - Font Google là tùy chọn; nếu không có mạng sẽ dùng font hệ thống. Chức năng quản lý việc không cần Google hay mạng.
 - Server chỉ lắng nghe `127.0.0.1`. Không dùng server Python này làm máy chủ production.
-- Để đưa lên tên miền riêng, có thể host tĩnh thư mục `web` (loại trừ `tests`), dùng HTTPS và thêm origin tên miền vào OAuth Client. Dữ liệu local không tự chuyển sang tên miền mới: xuất JSON và nhập lại. Muốn đồng bộ nhiều thiết bị cần bổ sung backend, đăng nhập và cơ sở dữ liệu.
+- Để đưa lên tên miền riêng, có thể host tĩnh thư mục `web` (loại trừ `tests`), dùng HTTPS và thêm origin tên miền vào OAuth Client và Firebase Authentication. Giữ cùng Firebase project để dữ liệu tiếp tục theo tài khoản. Dữ liệu local của bản cũ không tự chuyển sang tên miền mới: xuất JSON và nhập lại.
 - App dùng múi giờ trình duyệt cho lịch làm việc; Google nhận thời điểm ISO/UTC. Dùng múi giờ Asia/Ho_Chi_Minh trên máy nếu bạn làm việc theo giờ Việt Nam.
 
 ## Kiểm tra
