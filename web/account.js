@@ -9,6 +9,7 @@
   }
   let sdk, auth, db, generation = 0, revision = 0;
   let queue = Promise.resolve(), pendingWrites = 0, syncError = '';
+  let unsubscribe = null, remoteRevision = 0, refreshing = false, editVersion = 0;
   const redraw = () => { if (!ui.gate()) render(); };
   const status = (message, failed = false) => {
     const el = document.querySelector('#account-sync');
@@ -43,8 +44,33 @@
       return {revision: meta.revision, data: validate(JSON.parse(text))};
     });
   }
+  // Listen to the manifest, then read a consistent set of chunks in a transaction.
+  // Never replace local edits, pending writes, or an open editor with remote data.
+  async function refreshWorkspace() {
+    if (!ui.ready() || pendingWrites || syncError || refreshing || remoteRevision <= revision
+        || document.querySelector('dialog[open]')) return;
+    const current = generation, edits = editVersion, uid = ui.user.uid;
+    refreshing = true;
+    try {
+      const saved = await readWorkspace(uid);
+      if (current !== generation || !ui.ready() || pendingWrites || syncError || edits !== editVersion
+          || document.querySelector('dialog[open]') || saved.revision <= revision) return;
+      revision = saved.revision; state = saved.data;
+      redraw(); status('Đã cập nhật từ thiết bị khác');
+    } catch (error) {
+      if (current === generation) status('Chưa cập nhật được từ thiết bị khác. Kiểm tra kết nối mạng.', true);
+    } finally {
+      if (current === generation) refreshing = false;
+    }
+  }
+  document.addEventListener('close', () => refreshWorkspace(), true);
+  window.addEventListener('online', () => refreshWorkspace());
+  document.addEventListener('visibilitychange', () => {
+    if (!document.hidden) refreshWorkspace();
+  });
   async function openWorkspace(user) {
     const current = ++generation;
+    unsubscribe?.(); unsubscribe = null; remoteRevision = 0; refreshing = false;
     queue = Promise.resolve(); pendingWrites = 0; syncError = ''; revision = 0;
     ui.user = user; ui.phase = 'loading'; ui.message = ''; clearPlanner(); redraw();
     if (!user) { ui.phase = 'signed-out'; ui.mode = 'login'; redraw(); return; }
@@ -58,6 +84,13 @@
       const bar = document.querySelector('#account-bar'); bar.hidden = false;
       document.querySelector('#account-email').textContent = user.email || 'Tài khoản HMSlab';
       redraw(); status(saved.data ? 'Đã tải dữ liệu tài khoản' : 'Không gian mới của bạn');
+      unsubscribe = sdk.onSnapshot(mainRef(user.uid), snapshot => {
+        if (current !== generation || snapshot.metadata.hasPendingWrites) return;
+        remoteRevision = snapshot.exists() ? snapshot.data().revision : 0;
+        refreshWorkspace();
+      }, () => {
+        if (current === generation) status('Kết nối đồng bộ bị gián đoạn. Xuất JSON trước khi tải lại.', true);
+      });
     } catch (error) {
       if (current !== generation) return;
       ui.phase = 'error'; ui.message = error.code === 'permission-denied'
@@ -70,10 +103,12 @@
     const text = JSON.stringify(validate(data));
     if (new TextEncoder().encode(text).length > 5 * 1024 * 1024) throw Error('Dữ liệu vượt 5 MB. Hãy giảm ảnh tải lên và xuất bản sao lưu.');
     // Cut on code points so a surrogate pair never becomes two replacement characters.
-    const chunks = []; let part = '';
+    const chunks = []; let part = '', bytes = 0;
     for (const point of text) {
-      if (part.length + point.length > 180000) { chunks.push(part); part = ''; }
-      part += point;
+      const code = point.codePointAt(0);
+      const size = code <= 0x7f ? 1 : code <= 0x7ff ? 2 : code <= 0xffff ? 3 : 4;
+      if (bytes + size > 180000) { chunks.push(part); part = ''; bytes = 0; }
+      part += point; bytes += size;
     }
     chunks.push(part);
     if (chunks.length > 32) throw Error('Dữ liệu quá lớn. Hãy giảm ảnh tải lên.');
@@ -86,7 +121,7 @@
     try { chunks = encodeWorkspace(data); }
     catch (error) { toast(error.message); return false; }
     const uid = ui.user.uid, current = generation;
-    pendingWrites++; status('Đang lưu…');
+    editVersion++; pendingWrites++; status('Đang lưu lên tài khoản…');
     queue = queue.then(async () => {
       if (syncError || current !== generation || auth.currentUser?.uid !== uid) throw Error('Phiên lưu đã thay đổi.');
       const expected = revision;
@@ -106,7 +141,8 @@
     }).finally(() => {
       if (current !== generation) return;
       pendingWrites--;
-      status(syncError ? 'Chưa lưu · Xuất JSON trước khi tải lại' : pendingWrites ? 'Đang lưu…' : 'Đã lưu lên tài khoản', !!syncError);
+      status(syncError ? 'Chưa lưu: ' + syncError + ' Xuất JSON trước khi tải lại.' : pendingWrites ? 'Đang lưu…' : 'Đã lưu lên tài khoản', !!syncError);
+      if (!pendingWrites) refreshWorkspace();
     });
     return true; // Accepted into the queue; the account bar reports server confirmation.
   };
@@ -209,7 +245,7 @@
     sdk = {...authSDK, ...storeSDK};
     const app = appSDK.initializeApp(config);
     auth = sdk.getAuth(app); auth.languageCode = 'vi';
-    await sdk.setPersistence(auth, sdk.browserSessionPersistence);
+    await sdk.setPersistence(auth, sdk.browserLocalPersistence);
     db = sdk.initializeFirestore(app, {localCache: sdk.memoryLocalCache()});
     sdk.onIdTokenChanged(auth, user => {
       if (user && user.uid === ui.user?.uid && ui.ready() && user.emailVerified) return;

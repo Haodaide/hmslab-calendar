@@ -21,14 +21,14 @@ Kiểm thử giao diện tích hợp với Firebase SDK giả lập: `python tes
 - Người chưa đăng nhập không đọc hay ghi được bất cứ workspace nào.
 - Email/password chưa xác minh không đọc/ghi được, kể cả gọi Firestore trực tiếp.
 - Tài khoản A chỉ đọc/ghi được `hmslabCalendar/A/workspaces/main` và các chunks của nó; không được đọc/ghi của B. Không được list dữ liệu của người khác hoặc collection chung.
-- Google và email/password đã xác minh tải được dữ liệu riêng; đóng tab kết thúc phiên đăng nhập; đăng xuất xóa giao diện và dữ liệu trong bộ nhớ.
-- Mở hai tab cùng tài khoản, lưu ở tab A rồi lưu bản cũ ở B: B phải báo xung đột, không ghi đè A.
+- Google và email/password đã xác minh tải được dữ liệu riêng; phiên được giữ khi đóng và mở lại trình duyệt; đăng xuất xóa giao diện và dữ liệu trong bộ nhớ.
+- Mở hai tab cùng tài khoản, lưu ở A: B tự nhận dữ liệu mới. Khi B có popup đang mở, cập nhật được chờ tới khi đóng popup. Nếu B lưu bản cũ trước khi nhận cập nhật, phải báo xung đột, không ghi đè A.
 - Khi mất mạng hoặc bị từ chối quyền ghi: giao diện không báo đã lưu; có thể xuất JSON để giữ thay đổi. Không đăng xuất khi còn thay đổi chưa lưu.
 - Kiểm tra upload ảnh lớn, nhập JSON, đặt lại mật khẩu và CSP trên tên miền GitHub Pages thật.
 
 ## Cách lưu và giới hạn
 
-Firebase Authentication xử lý mật khẩu. SDK chỉ giữ phiên trong session của tab. Firestore dùng cache trong bộ nhớ, không bật persistent offline cache. Mã ứng dụng không lưu mật khẩu, token tài khoản hay workspace vào localStorage. Dữ liệu cũ dưới khóa `nhip.research.v1` được giữ nguyên để tránh mất dữ liệu và không tự gán cho người đăng nhập mới: hãy xuất JSON từ bản cũ rồi chủ động nhập khi đã đăng nhập.
+Firebase Authentication xử lý mật khẩu và giữ phiên bằng browserLocalPersistence. Hãy đăng xuất khi dùng máy chung. Firestore dùng cache trong bộ nhớ, không bật persistent offline cache. Mã ứng dụng không tự lưu mật khẩu, token hay workspace vào localStorage; phiên do Firebase SDK quản lý. Dữ liệu cũ dưới khóa `nhip.research.v1` được giữ nguyên để tránh mất dữ liệu và không tự gán cho người đăng nhập mới: hãy xuất JSON từ bản cũ rồi chủ động nhập khi đã đăng nhập.
 
 Workspace tối đa 5 MB, chia thành các document chunks, cập nhật cùng manifest bằng transaction. Rules kiểm tra UID và `email_verified` trên mỗi yêu cầu; các đường dẫn khác bị từ chối. Revision phát hiện ghi từ bản cũ trên thiết bị khác. Thanh trạng thái chỉ báo đã lưu sau khi transaction được máy chủ xác nhận. Khi xung đột hoặc lỗi ghi, xuất JSON trước khi tải lại.
 

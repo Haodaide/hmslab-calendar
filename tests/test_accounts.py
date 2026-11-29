@@ -62,7 +62,7 @@ class CDP:
         return result.get('result',{}).get('value')
 
 
-FIXTURE="\nwindow.__docs=new Map();window.__failRead=false;window.__failWrite=false;window.__auth={currentUser:null};\nwindow.__user=(uid,verified=true)=>({uid,email:uid+'@example.com',emailVerified:verified,getIdToken:async()=>''});\nwindow.__change=async user=>{window.__auth.currentUser=user;await window.__observer(user)};\nwindow.__sdk={\n getAuth:()=>window.__auth,setPersistence:async()=>{},browserSessionPersistence:'session',\n initializeFirestore:()=>({}),memoryLocalCache:()=>({}),doc:(db,...parts)=>parts.join('/'),serverTimestamp:()=>123,\n onIdTokenChanged:(auth,callback)=>{window.__observer=callback;callback(null)},\n signInWithEmailAndPassword:async(auth,email,password)=>{if(password==='invalid')throw {code:'auth/invalid-credential'};await window.__change(window.__user(email.split('@')[0]))},\n createUserWithEmailAndPassword:async(auth,email,password)=>{const user=window.__user(email.split('@')[0],false);await window.__change(user);return {user}},\n sendEmailVerification:async()=>{},sendPasswordResetEmail:async()=>{},reload:async()=>{},\n signOut:async()=>window.__change(null),GoogleAuthProvider:class{setCustomParameters(){}},\n signInWithPopup:async()=>window.__change(window.__user('google-user')),\n runTransaction:async(db,callback)=>{const writes=[];const tx={get:async ref=>{if(window.__failRead)throw Error('offline');return {exists:()=>window.__docs.has(ref),data:()=>window.__docs.get(ref)}},set:(ref,data)=>writes.push(['set',ref,data]),delete:ref=>writes.push(['delete',ref])};const result=await callback(tx);if(window.__failWrite&&writes.length)throw Error('offline');for(const [op,ref,data] of writes){if(op==='set')window.__docs.set(ref,data);else window.__docs.delete(ref)}return result}\n};\nwindow.HMSLAB_CONFIG={firebase:{apiKey:'test',authDomain:'test.firebaseapp.com',projectId:'test',appId:'test'}};\n"
+FIXTURE="\nwindow.__docs=new Map();window.__failRead=false;window.__failWrite=false;window.__auth={currentUser:null};\nwindow.__user=(uid,verified=true)=>({uid,email:uid+'@example.com',emailVerified:verified,getIdToken:async()=>''});\nwindow.__change=async user=>{window.__auth.currentUser=user;await window.__observer(user)};\nwindow.__sdk={\n getAuth:()=>window.__auth,setPersistence:async(auth,value)=>{window.__persistence=value},browserLocalPersistence:'local',\n initializeFirestore:()=>({}),memoryLocalCache:()=>({}),doc:(db,...parts)=>parts.join('/'),serverTimestamp:()=>123,\n onSnapshot:(ref,callback)=>{window.__snapshot=()=>callback({metadata:{hasPendingWrites:false},exists:()=>window.__docs.has(ref),data:()=>window.__docs.get(ref)});return ()=>{window.__snapshot=null}},\n onIdTokenChanged:(auth,callback)=>{window.__observer=callback;callback(null)},\n signInWithEmailAndPassword:async(auth,email,password)=>{if(password==='invalid')throw {code:'auth/invalid-credential'};await window.__change(window.__user(email.split('@')[0]))},\n createUserWithEmailAndPassword:async(auth,email,password)=>{const user=window.__user(email.split('@')[0],false);await window.__change(user);return {user}},\n sendEmailVerification:async()=>{},sendPasswordResetEmail:async()=>{},reload:async()=>{},\n signOut:async()=>window.__change(null),GoogleAuthProvider:class{setCustomParameters(){}},\n signInWithPopup:async()=>window.__change(window.__user('google-user')),\n runTransaction:async(db,callback)=>{const writes=[];const tx={get:async ref=>{if(window.__failRead)throw Error('offline');return {exists:()=>window.__docs.has(ref),data:()=>window.__docs.get(ref)}},set:(ref,data)=>writes.push(['set',ref,data]),delete:ref=>writes.push(['delete',ref])};const result=await callback(tx);if(window.__failWrite&&writes.length)throw Error('offline');for(const [op,ref,data] of writes){if(op==='set')window.__docs.set(ref,data);else window.__docs.delete(ref)}return result}\n};\nwindow.HMSLAB_CONFIG={firebase:{apiKey:'test',authDomain:'test.firebaseapp.com',projectId:'test',appId:'test'}};\n"
 
 import threading
 from http.server import ThreadingHTTPServer,SimpleHTTPRequestHandler
@@ -130,10 +130,35 @@ try:
  check("state.tasks.length===0 && !document.body.textContent.includes('Private Alice')",'Switching users clears the previous private workspace')
  js("window.__change(window.__user('alice'))");wait("window.HMSAccount.ready() && state.tasks.length>0")
  check("state.tasks[0].title==='Private Alice'",'Account reload restores its own data')
+ check("window.__persistence==='local'",'Login persists across browser sessions')
+ js("{const ref='hmslabCalendar/alice/workspaces/main';const remote=JSON.parse(window.__docs.get(ref+'/chunks/0').text);remote.tasks[0].title='From another device';window.__docs.set(ref+'/chunks/0',{text:JSON.stringify(remote)});window.__docs.get(ref).revision+=1;window.__snapshot()}")
+ wait("state.tasks[0].title==='From another device'")
+ check("document.querySelector('#account-sync').textContent.includes('thiết bị khác')",'Remote device updates appear without signing in again')
+ js("editTask(state.tasks[0].id)")
+ js("{const ref='hmslabCalendar/alice/workspaces/main';const remote=JSON.parse(window.__docs.get(ref+'/chunks/0').text);remote.tasks[0].title='Updated while editing';window.__docs.set(ref+'/chunks/0',{text:JSON.stringify(remote)});window.__docs.get(ref).revision+=1;window.__snapshot()}")
+ check("state.tasks[0].title==='From another device'",'Remote update preserves an open editor')
+ js("document.querySelector('#editor').close()")
+ wait("state.tasks[0].title==='Updated while editing'")
+ js("state.tasks[0].title='Saved after remote update';save()")
+ wait("window.__docs.get('hmslabCalendar/alice/workspaces/main/chunks/0').text.includes('Saved after remote update')")
+ check("document.querySelector('#account-sync').dataset.error==='false'",'Saving after a remote refresh uses the current revision')
+ js("state.tasks[0].notes='Tiếng Việt 🧪 '.repeat(20000);save()")
+ wait("window.HMSAccount.canLeave()")
+ check("window.__docs.get('hmslabCalendar/alice/workspaces/main').count>1 && [...window.__docs].filter(([key])=>key.startsWith('hmslabCalendar/alice/workspaces/main/chunks/')).every(([,value])=>new TextEncoder().encode(value.text).length<=180000)",'Unicode chunks stay within the storage size limit')
+ js("window.__change(window.__user('bob'))");wait("window.HMSAccount.ready() && window.HMSAccount.user.uid==='bob'")
+ js("window.__change(window.__user('alice'))");wait("window.HMSAccount.ready() && window.HMSAccount.user.uid==='alice'")
+ check("state.tasks[0].notes==='Tiếng Việt 🧪 '.repeat(20000)",'Vietnamese and emoji survive a multi-chunk account reload')
  js("window.__docs.get('hmslabCalendar/alice/workspaces/main').revision+=1;state.tasks[0].title='Stale change';save()")
  wait("document.querySelector('#account-sync').dataset.error==='true'")
  check("!window.__docs.get('hmslabCalendar/alice/workspaces/main/chunks/0').text.includes('Stale change')",'Stale revision does not overwrite a newer remote workspace')
  check("window.HMSAccount.rawBackup().includes('Stale change')",'Unsaved edits remain exportable after write failure')
+ js("editTask(state.tasks[0].id);document.querySelector('#editor-form [name=title]').value='Rejected edit';document.querySelector('#editor-form').requestSubmit()")
+ check("document.querySelector('#editor').open && state.tasks[0].title==='Stale change'",'Rejected save keeps the editor open and preserves the previous task')
+ js("window.__change(window.__user('dave'))");wait("window.HMSAccount.ready() && window.HMSAccount.user.uid==='dave'")
+ js("window.__failWrite=true;state=seed();state.tasks[0].title='Offline edit';save()")
+ wait("document.querySelector('#account-sync').dataset.error==='true'")
+ check("!window.__docs.has('hmslabCalendar/dave/workspaces/main') && window.HMSAccount.rawBackup().includes('Offline edit')",'Failed server writes are reported and remain exportable')
+ js("window.__failWrite=false")
  js("window.__failRead=true;window.__change(window.__user('charlie'))")
  wait("window.HMSAccount.phase==='error'")
  check("state.tasks.length===0 && !document.querySelector('.task-row')",'Failed account read locks the UI and clears prior data')
