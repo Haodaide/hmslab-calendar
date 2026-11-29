@@ -174,13 +174,29 @@ function googleEventsOnDay(date){
 
 async function writeCalendarSlot(slot){
   const task=taskBy(slot.task.id);if(!task)return;
-  if(!task.eventId){task.eventId='nhip'+uid().replace(/-/g,'');if(!save()){delete task.eventId;throw new Error('Chưa lưu được liên kết lịch vào trình duyệt. Hãy xuất bản sao lưu và kiểm tra dung lượng.');}}
+  if(window.HMSAccount)await window.HMSAccount.flush();
+  if(!task.eventId){
+    task.eventId='nhip'+uid().replace(/-/g,'');
+    if(!save()){delete task.eventId;throw new Error(window.HMSAccount?.lastSaveError||'Không lưu được dữ liệu. Hãy xuất JSON để giữ thay đổi.');}
+    // Confirm the event ID on the server before creating an external event.
+    // Keep the ID after an asynchronous failure so retries cannot create duplicates.
+    if(window.HMSAccount)await window.HMSAccount.flush();
+  }
   const event={summary:task.title,description:`HMSlab · ${task.group}\n${task.notes||''}`,start:{dateTime:slot.start},end:{dateTime:slot.end}};
   let existing;
   try{existing=await api('/'+task.eventId);}catch(error){if(error.status!==404&&!/Not Found|notFound|404/.test(error.message))throw error;}
   if(existing?.status==='cancelled')throw new Error('Phiên “'+task.title+'” đã bị xóa trên Google. Tạo một công việc mới nếu muốn đặt lại.');
   if(existing)await api('/'+task.eventId,{method:'PATCH',body:JSON.stringify(event)});
   else await api('',{method:'POST',body:JSON.stringify({...event,id:task.eventId})});
+}
+
+async function retryCalendarSave(){
+  if(calendarWorking||googleSession.pending)return;
+  calendarWorking=true;googleSession.error='';render();
+  try{await window.HMSAccount.retrySave();}
+  catch(error){googleSession.error='Chưa lưu được dữ liệu tài khoản: '+error.message;return;}
+  finally{calendarWorking=false;render();}
+  await syncGoogleCalendar();
 }
 
 async function syncGoogleCalendar(){

@@ -250,6 +250,28 @@ try:
  js("document.querySelector('#editor-form').requestSubmit()")
  wait("document.querySelector('#account-sync').dataset.error==='true'")
  check("document.querySelector('#editor').open && !window.__docs.get('hmslabCalendar/plan-user/workspaces/main/chunks/0').text.includes('plan-failed-plan')",'Failed account writes keep the plan preview open and do not claim success')
+ js("window.__failWrite=false;window.__retryDone=false;window.HMSAccount.retrySave().then(()=>window.__retryDone=true)")
+ wait("window.__retryDone")
+ js("""
+ document.querySelector('#editor').close();
+ window.__calendarWrites=[];
+ window.fetch=async(url,init={})=>{
+   if(init.method==='POST'||init.method==='PATCH'){
+     window.__calendarWrites.push({url,body:JSON.parse(init.body)});
+     return {ok:true,status:200,json:async()=>JSON.parse(init.body)};
+   }
+   return {ok:false,status:404,json:async()=>({error:{message:'Not Found'}})};
+ };
+ token='send-test';expires=Date.now()+3600000;
+ window.__slot={task:state.tasks[0],start:new Date(localDate()+'T19:00:00').toISOString(),end:new Date(localDate()+'T19:25:00').toISOString()};
+ window.__failWrite=true;window.__sendFailure='';
+ writeCalendarSlot(window.__slot).catch(error=>window.__sendFailure=error.message);
+ """)
+ wait("window.__sendFailure!==''")
+ check("window.__calendarWrites.length===0 && !!state.tasks[0].eventId",'Calendar sends wait for account confirmation and retain the ID after a failed save')
+ js("window.__originalEventId=state.tasks[0].eventId;window.__failWrite=false;window.__sendDone=false;window.HMSAccount.retrySave().then(()=>writeCalendarSlot(window.__slot)).then(()=>window.__sendDone=true)")
+ wait("window.__sendDone")
+ check("window.__calendarWrites.length===1 && window.__calendarWrites[0].body.id===window.__originalEventId",'Retry saves account data and sends exactly one Google event with the same ID')
  print('All account, calendar, and additive-plan checks passed with mocked services. Live authentication still requires user sign-in.')
 finally:
  server.shutdown();plain.shutdown()

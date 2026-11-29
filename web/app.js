@@ -116,6 +116,7 @@ async function action(name){try{switch(name){
  case 'this-week':weekOffset=0;render();break;
  case 'save-settings':case 'save-google-config':saveGoogleConfiguration();break;
  case 'sync-google':await syncGoogleCalendar();break;
+ case 'retry-calendar-save':await retryCalendarSave();break;
  case 'connect':await connect();break;
  case 'disconnect':disconnectGoogle();break;
  case 'read-calendar':await pullGoogleCalendar();break;

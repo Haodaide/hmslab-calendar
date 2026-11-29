@@ -115,11 +115,12 @@
     return chunks;
   }
   ui.save = data => {
-    if (!ui.ready() || !auth.currentUser?.emailVerified || auth.currentUser.uid !== ui.user?.uid) return false;
-    if (syncError) { toast('Chưa lưu lên tài khoản. Xuất bản sao JSON trước khi tải lại.'); return false; }
+    ui.lastSaveError = '';
+    if (!ui.ready() || !auth.currentUser?.emailVerified || auth.currentUser.uid !== ui.user?.uid) { ui.lastSaveError = 'Phiên tài khoản chưa sẵn sàng hoặc email chưa xác minh.'; return false; }
+    if (syncError) { ui.lastSaveError = syncError; toast('Chưa lưu lên tài khoản: ' + syncError); return false; }
     let chunks;
     try { chunks = encodeWorkspace(data); }
-    catch (error) { toast(error.message); return false; }
+    catch (error) { ui.lastSaveError = error.message; toast(error.message); return false; }
     const uid = ui.user.uid, current = generation;
     editVersion++; pendingWrites++; status('Đang lưu lên tài khoản…');
     queue = queue.then(async () => {
@@ -136,7 +137,8 @@
       if (current === generation) revision = expected + 1;
     }).catch(error => {
       if (current !== generation) return;
-      syncError = error.message || 'Không lưu được lên tài khoản.';
+      syncError = error.code === 'permission-denied' ? 'Firebase từ chối quyền ghi dữ liệu. Kiểm tra email xác minh và Firestore rules.' : error.code === 'unavailable' ? 'Mất kết nối với máy chủ lưu dữ liệu. Hãy thử lưu lại khi có mạng.' : error.message || 'Không lưu được lên tài khoản.';
+      ui.lastSaveError = syncError;
       toast('Chưa lưu lên tài khoản. Hãy xuất bản sao JSON để giữ thay đổi.');
     }).finally(() => {
       if (current !== generation) return;
@@ -153,6 +155,13 @@
     if (!ui.ready() || uid !== ui.user?.uid || syncError || pendingWrites) throw Error(syncError || 'Chưa xác nhận được lưu lên máy chủ.');
   };
   ui.canLeave = () => !pendingWrites && !syncError;
+  ui.retrySave = async () => {
+    await queue;
+    if (!ui.ready()) throw Error('Hãy đăng nhập tài khoản HMSlab trước.');
+    syncError = '';
+    if (!ui.save(state)) throw Error(ui.lastSaveError || 'Không lưu được dữ liệu tài khoản.');
+    await ui.flush();
+  };
   window.addEventListener('beforeunload', event => {
     if (!ui.canLeave()) { event.preventDefault(); event.returnValue = ''; }
   });
